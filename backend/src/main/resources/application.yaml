@@ -1,0 +1,13 @@
+ spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/e_participation_db
+    username: root
+    password:
+
+  jpa:
+    hibernate:
+      ddl-auto: update
+    show-sql: true
+    
+  application:
+    name: backend
