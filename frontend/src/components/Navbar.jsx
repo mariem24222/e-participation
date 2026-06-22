@@ -12,7 +12,7 @@ function Navbar() {
 
   // Charger l'utilisateur et les notifications
   const loadUser = async () => {
-    const data = apiService.getCurrentUser();
+    const data = await apiService.refreshSession();
     setCurrentUser(data);
     
     if (data && data.user) {

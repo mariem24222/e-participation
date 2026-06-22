@@ -1,16 +1,18 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import { apiService } from "../services/api";
+import { useLanguage } from "../context/LanguageContext";
 
 function AdminDashboard() {
   const navigate = useNavigate();
+  const { t, language } = useLanguage();
   const [searchParams, setSearchParams] = useSearchParams();
   const activeTab = searchParams.get("tab") || "dashboard";
 
   const [currentAdmin, setCurrentAdmin] = useState(null);
   const [loading, setLoading] = useState(true);
 
-  // DonnÃ©es
+  // Données
   const [citizens, setCitizens] = useState([]);
   const [institutions, setInstitutions] = useState([]);
   const [projects, setProjects] = useState([]);
@@ -32,7 +34,7 @@ function AdminDashboard() {
   const [broadcastMsg, setBroadcastMsg] = useState("");
   const [broadcastSuccess, setBroadcastSuccess] = useState(false);
 
-  // Formulaire CrÃ©ation Institution
+  // Formulaire Création Institution
   const [instNom, setInstNom] = useState("");
   const [instEmail, setInstEmail] = useState("");
   const [instPassword, setInstPassword] = useState("");
@@ -45,7 +47,7 @@ function AdminDashboard() {
   const handleCreateInstitution = async (e) => {
     e.preventDefault();
     if (!instNom || !instEmail || !instPassword) {
-      setInstError("Veuillez remplir tous les champs.");
+      setInstError(t("adminFillAllFields"));
       return;
     }
     setInstError("");
@@ -53,20 +55,20 @@ function AdminDashboard() {
     setInstLoading(true);
     try {
       await apiService.registerInstitution(instNom, instEmail, instPassword, instType);
-      setInstSuccess("Institution crÃ©Ã©e avec succÃ¨s !");
+      setInstSuccess(t("adminInstitutionCreateSuccess"));
       setInstNom("");
       setInstEmail("");
       setInstPassword("");
       setInstType("Commune");
-      // Recharger les donnÃ©es
+      // Recharger les données
       const usersData = await apiService.getUsers();
       setInstitutions(usersData.institutions);
-      // Mettre Ã  jour stats
+      // Mettre à jour stats
       const statsData = await apiService.getStats();
       setStats(statsData);
       setTimeout(() => setInstSuccess(""), 3000);
     } catch (err) {
-      setInstError(err.message || "Erreur lors de la crÃ©ation de l'institution.");
+      setInstError(err.message || t("adminInstitutionCreateError"));
     } finally {
       setInstLoading(false);
     }
@@ -74,7 +76,7 @@ function AdminDashboard() {
 
   const loadData = async () => {
     setLoading(true);
-    const userSession = apiService.getCurrentUser();
+    const userSession = await apiService.refreshSession();
     if (!userSession || userSession.role !== "admin") {
       navigate("/login");
       return;
@@ -91,7 +93,7 @@ function AdminDashboard() {
       setCitizens(usersData.citizens);
       setInstitutions(usersData.institutions);
 
-      // 3. Charger les contenus pour la modÃ©ration
+      // 3. Charger les contenus pour la modération
       const allProjects = await apiService.getProjects();
       setProjects(allProjects);
 
@@ -120,50 +122,50 @@ function AdminDashboard() {
   const handleToggleUserStatus = async (userRole, userId, currentStatus) => {
     try {
       await apiService.toggleUserStatus(userRole, userId, currentStatus);
-      // Recharger les donnÃ©es
+      // Recharger les données
       loadData();
     } catch (err) {
-      alert("Erreur de mise Ã  jour du statut : " + err.message);
+      alert(t("adminStatusUpdateError") + " " + err.message);
     }
   };
 
   // Supprimer un commentaire
   const handleModerationDeleteComment = async (commentId) => {
-    if (!window.confirm("Voulez-vous supprimer ce commentaire ? Cette action est irrÃ©versible.")) return;
+    if (!window.confirm(t("adminDeleteCommentConfirm"))) return;
 
     try {
       await apiService.deleteComment(commentId);
       setComments(comments.filter(c => c.id_commentaire !== commentId));
       
-      // Mettre Ã  jour stats
+      // Mettre à jour stats
       setStats(prev => ({ ...prev, commentsCount: prev.commentsCount - 1 }));
     } catch (err) {
-      alert("Erreur de suppression du commentaire : " + err.message);
+      alert(t("adminDeleteCommentError") + " " + err.message);
     }
   };
 
-  // Supprimer/Refuser une idÃ©e
+  // Supprimer/Refuser une idée
   const handleModerationCancelIdea = async (ideaId) => {
-    if (!window.confirm("Voulez-vous refuser dÃ©finitivement cette idÃ©e citoyenne ?")) return;
+    if (!window.confirm(t("adminRejectIdeaConfirm"))) return;
 
     try {
-      await apiService.updateIdeaStatus(ideaId, "refusÃ©e");
-      setIdeas(ideas.map(i => i.id_idee === ideaId ? { ...i, statut: "refusÃ©e" } : i));
+      await apiService.updateIdeaStatus(ideaId, "refusée");
+      setIdeas(ideas.map(i => i.id_idee === ideaId ? { ...i, statut: "refusée" } : i));
     } catch (err) {
-      alert("Erreur lors de la modÃ©ration de l'idÃ©e : " + err.message);
+      alert(t("adminModerateIdeaError") + " " + err.message);
     }
   };
 
-  // Modifier statut projet (dÃ©cision institutionnelle/Ã©tatique finale)
+  // Modifier statut projet (décision institutionnelle/étatique finale)
   const handleProjectStatusChange = async (projectId, newStatus) => {
     try {
       await apiService.updateProjectStatus(projectId, newStatus);
       setProjects(projects.map(p => p.id_projet === projectId ? { ...p, statut: newStatus } : p));
       
-      // Mettre Ã  jour distribution dans stats
+      // Mettre à jour distribution dans stats
       loadData();
     } catch (err) {
-      alert("Erreur lors de la modification du statut du projet : " + err.message);
+      alert(t("adminProjectStatusError") + " " + err.message);
     }
   };
 
@@ -176,7 +178,7 @@ function AdminDashboard() {
       const destType = broadcastTarget === "all-citizens" ? "citoyen" : "institution";
       await apiService.createNotification(
         broadcastMsg,
-        "systÃ¨me",
+        "système",
         destType,
         "all"
       );
@@ -185,7 +187,7 @@ function AdminDashboard() {
       setBroadcastSuccess(true);
       setTimeout(() => setBroadcastSuccess(false), 3000);
     } catch (err) {
-      alert("Erreur lors de la diffusion : " + err.message);
+      alert(t("adminBroadcastError") + " " + err.message);
     }
   };
 
@@ -193,13 +195,13 @@ function AdminDashboard() {
     return (
       <div className="container py-5 text-center">
         <div className="spinner-border text-primary" role="status">
-          <span className="visually-hidden">Chargement...</span>
+          <span className="visually-hidden">{t("loading")}</span>
         </div>
       </div>
     );
   }
 
-  // Calcul du taux d'approbation globale des projets
+  const isRtl = language === "ar";
   const yesVotes = stats.votesDistribution?.oui || 0;
   const noVotes = stats.votesDistribution?.non || 0;
   const totalVotes = yesVotes + noVotes;
@@ -207,53 +209,54 @@ function AdminDashboard() {
 
   return (
     <div className="container py-4 animate-fade-in fade-in-entry position-relative overflow-hidden">
-      
-      {/* BANNIÃˆRE ADMIN */}
+      <div className="position-absolute bg-primary opacity-10 rounded-circle" style={{ width: "400px", height: "400px", top: "-100px", right: isRtl ? "unset" : "-100px", left: isRtl ? "-100px" : "unset", zIndex: -1 }}></div>
+      <div className="position-absolute bg-secondary opacity-10 rounded-circle" style={{ width: "300px", height: "300px", bottom: "-50px", left: isRtl ? "unset" : "-50px", right: isRtl ? "-50px" : "unset", zIndex: -1 }}></div>
+
       <div className="page-header-band mb-4">
         <div>
-          <span className="text-uppercase fw-bold font-heading small" style={{ letterSpacing: "1px", opacity: 0.85 }} style={{ letterSpacing: '1px' }}>Panneau de ContrÃ´le</span>
-          <h2 className="fw-bold text-white mb-0">Espace Administrateur</h2>
-          <p className="small mb-0" style={{ opacity: 0.8 }}>Supervisez les comptes, gÃ©rez la modÃ©ration et surveillez l'activitÃ©.</p>
+          <span className="text-uppercase fw-bold font-heading small" style={{ letterSpacing: "1px", opacity: 0.85 }}>{t("adminPanelBadge")}</span>
+          <h2 className="fw-bold text-white mb-0">{t("adminPanelTitle")}</h2>
+          <p className="small mb-0" style={{ opacity: 0.8 }}>{t("adminPanelDesc")}</p>
         </div>
         <div className="mt-3 mt-sm-0 bg-white bg-opacity-20 text-white border border-white border-opacity-25 px-4 py-2 rounded-pill fw-semibold small d-inline-flex align-items-center gap-2">
           <i className="bi bi-shield-lock-fill"></i>
-          <span>Mode ModÃ©rateur</span>
+          <span>{t("adminModeratorMode")}</span>
         </div>
       </div>
 
       <div className="dashboard-grid">
         
-        {/* MENU LATÃ‰RAL */}
+        {/* MENU LATÉRAL */}
         <div className="sidebar-menu">
           <button
             onClick={() => handleTabChange("dashboard")}
             className={`sidebar-link border-0 text-start ${activeTab === "dashboard" ? "active" : ""}`}
           >
-            <i className="bi bi-speedometer2"></i>Vue d'ensemble
+            <i className="bi bi-speedometer2"></i>{t("adminOverviewTab")}
           </button>
           <button
             onClick={() => handleTabChange("citizens")}
             className={`sidebar-link border-0 text-start ${activeTab === "citizens" ? "active" : ""}`}
           >
-            <i className="bi bi-people-fill"></i>Gestion Citoyens
+            <i className="bi bi-people-fill"></i>{t("adminManageCitizens")}
           </button>
           <button
             onClick={() => handleTabChange("institutions")}
             className={`sidebar-link border-0 text-start ${activeTab === "institutions" ? "active" : ""}`}
           >
-            <i className="bi bi-bank2"></i>Gestion Institutions
+            <i className="bi bi-bank2"></i>{t("adminManageInstitutions")}
           </button>
           <button
             onClick={() => handleTabChange("moderation")}
             className={`sidebar-link border-0 text-start ${activeTab === "moderation" ? "active" : ""}`}
           >
-            <i className="bi bi-shield-fill-exclamation"></i>ModÃ©ration Contenu
+            <i className="bi bi-shield-fill-exclamation"></i>{t("adminModerationTabLabel")}
           </button>
           <button
             onClick={() => handleTabChange("broadcast")}
             className={`sidebar-link border-0 text-start ${activeTab === "broadcast" ? "active" : ""}`}
           >
-            <i className="bi bi-broadcast"></i>Annonce Globale
+            <i className="bi bi-broadcast"></i>{t("adminBroadcastTabLabel")}
           </button>
         </div>
 
@@ -263,7 +266,7 @@ function AdminDashboard() {
           {/* TAB 1 : VUE D'ENSEMBLE */}
           {activeTab === "dashboard" && (
             <div className="animate-fade-in">
-              <h4 className="fw-bold mb-4">Statistiques du SystÃ¨me</h4>
+              <h4 className="fw-bold mb-4">{t("adminOverviewTitle")}</h4>
 
               <div className="row g-3 mb-4">
                 <div className="col-6 col-md-4">
@@ -273,7 +276,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold text-dark mb-0">{stats.citizensCount}</h3>
-                      <small className="text-muted small">Citoyens inscrits</small>
+                      <small className="text-muted small">{t("adminCitizensCountLabel")}</small>
                     </div>
                   </div>
                 </div>
@@ -284,7 +287,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold text-dark mb-0">{stats.institutionsCount}</h3>
-                      <small className="text-muted small">Institutions</small>
+                      <small className="text-muted small">{t("adminInstitutionsCountLabel")}</small>
                     </div>
                   </div>
                 </div>
@@ -295,7 +298,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold text-dark mb-0">{stats.projectsCount}</h3>
-                      <small className="text-muted small">Projets publics</small>
+                      <small className="text-muted small">{t("adminProjectsCountLabel")}</small>
                     </div>
                   </div>
                 </div>
@@ -306,7 +309,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold text-dark mb-0">{stats.ideasCount}</h3>
-                      <small className="text-muted small">IdÃ©es proposÃ©es</small>
+                      <small className="text-muted small">{t("adminIdeasCountLabel")}</small>
                     </div>
                   </div>
                 </div>
@@ -317,7 +320,7 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold mb-0 text-success">{approvalRate}%</h3>
-                      <small className="text-muted small">Taux d'approbation</small>
+                      <small className="text-muted small">{t("adminApprovalRateLabel")}</small>
                     </div>
                   </div>
                 </div>
@@ -328,21 +331,20 @@ function AdminDashboard() {
                     </div>
                     <div>
                       <h3 className="fw-bold text-dark mb-0">{stats.commentsCount}</h3>
-                      <small className="text-muted small">Commentaires</small>
+                      <small className="text-muted small">{t("adminCommentsCountLabel")}</small>
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Analyse graphique simple */}
               <div className="row g-4">
                 <div className="col-12 col-md-6">
                   <div className="card card-premium p-4 h-100">
-                    <h5 className="fw-bold mb-3">Statuts des Projets</h5>
+                    <h5 className="fw-bold mb-3">{t("adminProjectStatusesTitle")}</h5>
                     <div className="d-flex flex-column gap-2.5 small text-secondary">
                       <div>
                         <div className="d-flex justify-content-between mb-1">
-                          <span>En cours de dÃ©bat</span>
+                          <span>{t("adminProjectStatusOngoing")}</span>
                           <span className="fw-bold text-dark">{stats.projectsDistribution?.en_cours}</span>
                         </div>
                         <div className="progress" style={{ height: '8px' }}>
@@ -351,7 +353,7 @@ function AdminDashboard() {
                       </div>
                       <div>
                         <div className="d-flex justify-content-between mb-1">
-                          <span>ValidÃ©s / AdoptÃ©s</span>
+                          <span>{t("adminProjectStatusValidated")}</span>
                           <span className="fw-bold text-dark">{stats.projectsDistribution?.valide}</span>
                         </div>
                         <div className="progress" style={{ height: '8px' }}>
@@ -360,7 +362,7 @@ function AdminDashboard() {
                       </div>
                       <div>
                         <div className="d-flex justify-content-between mb-1">
-                          <span>RejetÃ©s / ClÃ´turÃ©s</span>
+                          <span>{t("adminProjectStatusRejected")}</span>
                           <span className="fw-bold text-dark">{stats.projectsDistribution?.rejete}</span>
                         </div>
                         <div className="progress" style={{ height: '8px' }}>
@@ -373,9 +375,9 @@ function AdminDashboard() {
 
                 <div className="col-12 col-md-6">
                   <div className="card card-premium p-4 h-100">
-                    <h5 className="fw-bold mb-3">RÃ©partition des Opinions (Votes)</h5>
+                    <h5 className="fw-bold mb-3">{t("adminOpinionBreakdownTitle")}</h5>
                     <div className="display-6 fw-bold text-dark text-center mb-3">
-                      {stats.votesCount} <span className="small text-muted" style={{ fontSize: '1rem' }}>votes</span>
+                      {stats.votesCount} <span className="small text-muted" style={{ fontSize: '1rem' }}>{t("votesLabel").toLowerCase()}</span>
                     </div>
                     <div className="vote-bar-container" style={{ height: '24px', borderRadius: '12px' }}>
                       <div className="vote-bar-oui" style={{ width: `${totalVotes > 0 ? (yesVotes / totalVotes) * 100 : 50}%` }} title="Oui"></div>
@@ -394,16 +396,16 @@ function AdminDashboard() {
           {/* TAB 2 : GESTION DES CITOYENS */}
           {activeTab === "citizens" && (
             <div className="animate-fade-in card card-premium p-4">
-              <h5 className="fw-bold mb-3">Comptes Citoyens ({citizens.length})</h5>
+              <h5 className="fw-bold mb-3">{t("adminCitizensAccountsTitle")} ({citizens.length})</h5>
               <div className="table-responsive">
                 <table className="table align-middle">
                   <thead className="table-light">
                     <tr className="small text-muted font-heading">
-                      <th>Nom</th>
-                      <th>Email</th>
-                      <th>Inscription</th>
-                      <th>Statut</th>
-                      <th className="text-end">Action</th>
+                      <th>{t("adminCitizensTableHeaderName")}</th>
+                      <th>{t("adminCitizensTableHeaderEmail")}</th>
+                      <th>{t("adminCitizensTableHeaderRegistered")}</th>
+                      <th>{t("adminCitizensTableHeaderStatus")}</th>
+                      <th className="text-end">{t("adminCitizensTableHeaderAction")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -423,7 +425,7 @@ function AdminDashboard() {
                             className={`btn btn-xs rounded-pill px-3 py-1 ${c.statut === "actif" ? "btn-outline-danger" : "btn-outline-success"}`}
                             style={{ fontSize: '0.75rem' }}
                           >
-                            {c.statut === "actif" ? "Bloquer" : "Activer"}
+                            {c.statut === "actif" ? t("adminBlockButton") : t("adminActivateButton")}
                           </button>
                         </td>
                       </tr>
@@ -441,16 +443,16 @@ function AdminDashboard() {
                 {/* LISTE DES INSTITUTIONS */}
                 <div className="col-12 col-lg-7">
                   <div className="card card-premium p-4 h-100">
-                    <h5 className="fw-bold mb-3">Comptes Institutions ({institutions.length})</h5>
+                    <h5 className="fw-bold mb-3">{t("adminInstitutionsAccountsTitle")} ({institutions.length})</h5>
                     <div className="table-responsive">
                       <table className="table align-middle">
                         <thead className="table-light">
                           <tr className="small text-muted font-heading">
-                            <th>Nom de l'Institution</th>
-                            <th>Email</th>
-                            <th>Type</th>
-                            <th>Statut</th>
-                            <th className="text-end">Action</th>
+                            <th>{t("adminInstitutionsTableHeaderName")}</th>
+                            <th>{t("adminCitizensTableHeaderEmail")}</th>
+                            <th>{t("adminInstitutionsTableHeaderType")}</th>
+                            <th>{t("adminInstitutionsTableHeaderStatus")}</th>
+                            <th className="text-end">{t("adminCitizensTableHeaderAction")}</th>
                           </tr>
                         </thead>
                         <tbody>
@@ -470,14 +472,14 @@ function AdminDashboard() {
                                   className={`btn btn-xs rounded-pill px-3 py-1 ${i.statut === "actif" ? "btn-outline-danger" : "btn-outline-success"}`}
                                   style={{ fontSize: '0.75rem' }}
                                 >
-                                  {i.statut === "actif" ? "Bloquer" : "Activer"}
+                                  {i.statut === "actif" ? t("adminBlockButton") : t("adminActivateButton")}
                                 </button>
                               </td>
                             </tr>
                           ))}
                           {institutions.length === 0 && (
                             <tr>
-                              <td colSpan="5" className="text-center py-4 text-muted">Aucune institution n'a Ã©tÃ© crÃ©Ã©e.</td>
+                              <td colSpan="5" className="text-center py-4 text-muted">{t("institutionNoInstitutions")}</td>
                             </tr>
                           )}
                         </tbody>
@@ -486,11 +488,11 @@ function AdminDashboard() {
                   </div>
                 </div>
 
-                {/* FORMULAIRE DE CRÃ‰ATION */}
+                {/* FORMULAIRE DE CRÉATION */}
                 <div className="col-12 col-lg-5">
                   <div className="card card-premium p-4 h-100">
-                    <h5 className="fw-bold mb-3"><i className="bi bi-bank text-primary me-2"></i>CrÃ©er un compte Institution</h5>
-                    <p className="text-secondary small">Seul l'administrateur peut crÃ©er des comptes d'institutions publiques.</p>
+                    <h5 className="fw-bold mb-3"><i className="bi bi-bank text-primary me-2"></i>{t("adminCreateInstitutionTitle")}</h5>
+                    <p className="text-secondary small">{t("adminCreateInstitutionDesc")}</p>
 
                     {instError && (
                       <div className="alert alert-danger py-2 px-3 rounded-3 small mb-3">
@@ -505,7 +507,7 @@ function AdminDashboard() {
 
                     <form onSubmit={handleCreateInstitution}>
                       <div className="mb-3">
-                        <label className="form-label small fw-semibold text-dark">Nom de l'Institution</label>
+                        <label className="form-label small fw-semibold text-dark">{t("adminInstitutionNameLabel")}</label>
                         <input
                           type="text"
                           className="form-control form-control-sm bg-light"
@@ -517,7 +519,7 @@ function AdminDashboard() {
                         />
                       </div>
                       <div className="mb-3">
-                        <label className="form-label small fw-semibold text-dark">Adresse Email</label>
+                        <label className="form-label small fw-semibold text-dark">{t("adminInstitutionEmailLabel")}</label>
                         <input
                           type="email"
                           className="form-control form-control-sm bg-light"
@@ -529,11 +531,11 @@ function AdminDashboard() {
                         />
                       </div>
                       <div className="mb-3">
-                        <label className="form-label small fw-semibold text-dark">Mot de passe</label>
+                        <label className="form-label small fw-semibold text-dark">{t("adminInstitutionPasswordLabel")}</label>
                         <input
                           type={showInstPassword ? "text" : "password"}
                           className="form-control form-control-sm bg-light"
-                          placeholder="Minimum 6 caractÃ¨res"
+                          placeholder={t("passwordLengthPlaceholder")}
                           value={instPassword}
                           onChange={(e) => setInstPassword(e.target.value)}
                           disabled={instLoading}
@@ -544,27 +546,27 @@ function AdminDashboard() {
                           className="btn btn-light btn-sm border text-muted mt-2"
                           onClick={() => setShowInstPassword((value) => !value)}
                           disabled={instLoading}
-                          aria-label={showInstPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
-                          title={showInstPassword ? "Masquer le mot de passe" : "Afficher le mot de passe"}
+                          aria-label={showInstPassword ? t("hidePassword") : t("showPassword")}
+                          title={showInstPassword ? t("hidePassword") : t("showPassword")}
                         >
                           <i className={`bi ${showInstPassword ? "bi-eye-slash" : "bi-eye"}`}></i>
                         </button>
                       </div>
                       <div className="mb-4">
-                        <label className="form-label small fw-semibold text-dark">Type d'Institution</label>
+                        <label className="form-label small fw-semibold text-dark">{t("adminInstitutionTypeLabel")}</label>
                         <select
                           className="form-select form-select-sm bg-light"
                           value={instType}
                           onChange={(e) => setInstType(e.target.value)}
                           disabled={instLoading}
                         >
-                          <option value="Commune">Commune (Mairie)</option>
-                          <option value="MinistÃ¨re">MinistÃ¨re</option>
-                          <option value="Agence">Agence Publique / Autre</option>
+                          <option value="Commune">{t("adminInstitutionTypeOptionCommune")}</option>
+                          <option value="Ministère">{t("adminInstitutionTypeOptionMinistry")}</option>
+                          <option value="Agence">{t("adminInstitutionTypeOptionAgency")}</option>
                         </select>
                       </div>
                       <button type="submit" className="btn btn-primary btn-sm w-100 rounded-pill py-2" disabled={instLoading}>
-                        {instLoading ? "CrÃ©ation..." : "Enregistrer l'Institution"}
+                        {instLoading ? t("registering") : t("adminCreateInstitutionButton")}
                       </button>
                     </form>
                   </div>
@@ -573,22 +575,22 @@ function AdminDashboard() {
             </div>
           )}
 
-          {/* TAB 4 : MODÃ‰RATION DE CONTENUS */}
+          {/* TAB 4 : MODÉRATION DE CONTENUS */}
           {activeTab === "moderation" && (
             <div className="animate-fade-in d-flex flex-column gap-4" style={{ position: "relative", zIndex: 1 }}>
               
               {/* Projets & Decisions Administrateur (Status Override) */}
               <div className="card card-premium p-4">
-                <h5 className="fw-bold mb-3">ðŸ“ Arbitrer les Projets Publics</h5>
-                <p className="text-secondary small mb-3">En tant qu'administrateur, vous pouvez modifier directement le statut d'un projet pour acter sa validation politique ou son rejet aprÃ¨s consultation.</p>
+                <h5 className="fw-bold mb-3"><i className="bi bi-folder text-primary me-2"></i>{t("adminModerationProjectsTitle")}</h5>
+                <p className="text-secondary small mb-3">{t("adminModerationProjectsDesc")}</p>
                 <div className="table-responsive">
                   <table className="table align-middle table-sm">
                     <thead className="table-light">
                       <tr className="small text-muted font-heading" style={{ fontSize: '0.8rem' }}>
-                        <th>Projet</th>
-                        <th>Institution</th>
-                        <th>Statut actuel</th>
-                        <th className="text-end">Arbitrer / DÃ©cision</th>
+                        <th>{t("institutionProjectTableHeaderTitle")}</th>
+                        <th>{t("adminInstitutionsTableHeaderName")}</th>
+                        <th>{t("adminCitizensTableHeaderStatus")}</th>
+                        <th className="text-end">{t("adminProjectDecisionLabel")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -606,9 +608,9 @@ function AdminDashboard() {
                               className="form-select form-select-sm d-inline-block w-auto bg-light border"
                               style={{ fontSize: '0.75rem' }}
                             >
-                              <option value="en cours">En cours de dÃ©bat</option>
-                              <option value="validÃ©">ValidÃ© / AdoptÃ©</option>
-                              <option value="rejetÃ©">RejetÃ© / ClÃ´turÃ©</option>
+                              <option value="en cours">{t("adminProjectStatusOngoing")}</option>
+                              <option value="validé">{t("adminProjectStatusValidated")}</option>
+                              <option value="rejeté">{t("adminProjectStatusRejected")}</option>
                             </select>
                           </td>
                         </tr>
@@ -618,18 +620,18 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              {/* ModÃ©ration des IdÃ©es */}
+              {/* Modération des Idées */}
               <div className="card card-premium p-4">
-                <h5 className="fw-bold mb-3">ðŸ’¡ ModÃ©ration des IdÃ©es Citoyennes</h5>
+                <h5 className="fw-bold mb-3"><i className="bi bi-lightbulb text-warning me-2"></i>{t("adminModerationIdeasTitle")}</h5>
                 <div className="table-responsive">
                   <table className="table align-middle table-sm">
                     <thead className="table-light">
                       <tr className="small text-muted font-heading" style={{ fontSize: '0.8rem' }}>
-                        <th>IdÃ©e</th>
-                        <th>Auteur</th>
-                        <th>RattachÃ©e Ã </th>
-                        <th>Statut</th>
-                        <th className="text-end">Action</th>
+                        <th>{t("citizenIdeaTitleLabel")}</th>
+                        <th>{t("byAuthor")}</th>
+                        <th>{t("linkedTo")}</th>
+                        <th>{t("adminCitizensTableHeaderStatus")}</th>
+                        <th className="text-end">{t("adminCitizensTableHeaderAction")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -645,13 +647,13 @@ function AdminDashboard() {
                             <span className={`badge badge-status ${idea.statut.toLowerCase()}`}>{idea.statut}</span>
                           </td>
                           <td className="text-end">
-                            {idea.statut !== "refusÃ©e" && (
+                            {idea.statut !== "refusée" && (
                               <button
                                 onClick={() => handleModerationCancelIdea(idea.id_idee)}
                                 className="btn btn-outline-danger btn-xs py-1 px-2.5 rounded-pill"
                                 style={{ fontSize: '0.75rem' }}
                               >
-                                Refuser
+                                {t("institutionIdeaRejectButton")}
                               </button>
                             )}
                           </td>
@@ -662,17 +664,17 @@ function AdminDashboard() {
                 </div>
               </div>
 
-              {/* ModÃ©ration des Commentaires */}
+              {/* Modération des Commentaires */}
               <div className="card card-premium p-4">
-                <h5 className="fw-bold mb-3">ðŸ’¬ ModÃ©ration des Commentaires</h5>
+                <h5 className="fw-bold mb-3"><i className="bi bi-chat-dots text-primary me-2"></i>{t("adminModerationCommentsTitle")}</h5>
                 <div className="table-responsive">
                   <table className="table align-middle table-sm">
                     <thead className="table-light">
                       <tr className="small text-muted font-heading" style={{ fontSize: '0.8rem' }}>
-                        <th>Auteur</th>
-                        <th>Contenu du message</th>
-                        <th>Date</th>
-                        <th className="text-end">Action</th>
+                        <th>{t("byAuthor")}</th>
+                        <th>{t("adminBroadcastMessageLabel")}</th>
+                        <th>{t("institutionProjectTableHeaderDates")}</th>
+                        <th className="text-end">{t("adminCitizensTableHeaderAction")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -685,7 +687,7 @@ function AdminDashboard() {
                             <button
                               onClick={() => handleModerationDeleteComment(comm.id_commentaire)}
                               className="btn btn-link text-danger p-0 border-0"
-                              title="Supprimer dÃ©finitivement"
+                              title={t("adminDeletePermanentLabel")}
                             >
                               <i className="bi bi-trash-fill"></i>
                             </button>
@@ -694,7 +696,7 @@ function AdminDashboard() {
                       ))}
                       {comments.length === 0 && (
                         <tr>
-                          <td colSpan="4" className="text-center py-4 text-muted">Aucun commentaire sur la plateforme.</td>
+                          <td colSpan="4" className="text-center py-4 text-muted">{t("adminNoCommentsLabel")}</td>
                         </tr>
                       )}
                     </tbody>
@@ -708,31 +710,31 @@ function AdminDashboard() {
           {/* TAB 5 : ANNONCE GLOBALE (BROADCAST) */}
           {activeTab === "broadcast" && (
             <div className="animate-fade-in card card-premium p-4">
-              <h5 className="fw-bold mb-3"><i className="bi bi-broadcast text-primary me-2"></i>Diffuser une annonce systÃ¨me</h5>
-              <p className="text-secondary small">Envoyez une notification importante Ã  l'ensemble des comptes de la plateforme.</p>
+              <h5 className="fw-bold mb-3"><i className="bi bi-broadcast text-primary me-2"></i>{t("adminBroadcastTitle")}</h5>
+              <p className="text-secondary small">{t("adminBroadcastDesc")}</p>
 
               {broadcastSuccess && (
                 <div className="alert alert-success d-flex align-items-center gap-2 py-2.5 rounded-3 mb-3 small">
                   <i className="bi bi-check-circle-fill"></i>
-                  <span>Message diffusÃ© avec succÃ¨s aux utilisateurs !</span>
+                  <span>{t("adminBroadcastSuccess")}</span>
                 </div>
               )}
 
               <form onSubmit={handleSendBroadcast}>
                 <div className="mb-3">
-                  <label className="form-label small fw-semibold text-dark">Cible de diffusion</label>
+                  <label className="form-label small fw-semibold text-dark">{t("adminBroadcastTargetLabel")}</label>
                   <select
                     className="form-select bg-light small"
                     value={broadcastTarget}
                     onChange={(e) => setBroadcastTarget(e.target.value)}
                   >
-                    <option value="all-citizens">Tous les citoyens (Global)</option>
-                    <option value="all-institutions">Toutes les institutions (Global)</option>
+                    <option value="all-citizens">{t("adminBroadcastAllCitizens")}</option>
+                    <option value="all-institutions">{t("adminBroadcastAllInstitutions")}</option>
                   </select>
                 </div>
 
                 <div className="mb-4">
-                  <label className="form-label small fw-semibold text-dark">Message Ã  diffuser</label>
+                  <label className="form-label small fw-semibold text-dark">{t("adminBroadcastMessageLabel")}</label>
                   <textarea
                     rows="4"
                     className="form-control bg-light"
@@ -744,7 +746,7 @@ function AdminDashboard() {
                 </div>
 
                 <button type="submit" className="btn btn-primary rounded-pill px-4">
-                  <i className="bi bi-megaphone-fill me-1"></i>Diffuser l'annonce
+                  <i className="bi bi-megaphone-fill me-1"></i>{t("adminBroadcastButton")}
                 </button>
               </form>
             </div>

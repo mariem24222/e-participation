@@ -6,6 +6,7 @@ import com.eparticipation.backend.dto.auth.LoginResponse;
 import com.eparticipation.backend.dto.auth.RegisterRequest;
 import com.eparticipation.backend.entity.Institution;
 import com.eparticipation.backend.entity.User;
+import com.eparticipation.backend.entity.Citoyen;
 import com.eparticipation.backend.enums.Role;
 import com.eparticipation.backend.exception.BadRequestException;
 import com.eparticipation.backend.exception.UnauthorizedException;
@@ -134,10 +135,43 @@ public class AuthService {
         return LoginResponse.builder()
                 .token(token)
                 .id(user.getId())
+                .entityId(resolveEntityId(user))
                 .nom(user.getNom())
                 .email(user.getEmail())
                 .role(user.getRole())
                 .redirectTo(redirectTo)
                 .build();
+    }
+
+    public LoginResponse getCurrentProfile(String email) {
+        User user = userRepository.findByEmailIgnoreCase(email.trim().toLowerCase())
+                .orElseThrow(() -> new UnauthorizedException("Utilisateur non trouvé."));
+
+        String redirectTo = switch (user.getRole()) {
+            case ADMIN       -> "/admin/dashboard";
+            case INSTITUTION -> "/institution/dashboard";
+            case CITOYEN     -> "/citizen/dashboard";
+        };
+
+        return LoginResponse.builder()
+                .id(user.getId())
+                .entityId(resolveEntityId(user))
+                .nom(user.getNom())
+                .email(user.getEmail())
+                .role(user.getRole())
+                .redirectTo(redirectTo)
+                .build();
+    }
+
+    private Long resolveEntityId(User user) {
+        return switch (user.getRole()) {
+            case CITOYEN -> citoyenRepository.findByEmail(user.getEmail())
+                    .map(Citoyen::getId)
+                    .orElseThrow(() -> new BadRequestException("Profil citoyen introuvable pour cet utilisateur."));
+            case INSTITUTION -> institutionRepository.findByUser(user)
+                    .map(Institution::getId)
+                    .orElseThrow(() -> new BadRequestException("Profil institution introuvable pour cet utilisateur."));
+            case ADMIN -> user.getId();
+        };
     }
 }

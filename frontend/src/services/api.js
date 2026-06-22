@@ -34,6 +34,15 @@ const voteFromBackend = (value) => ({
   NON: "non",
 })[value] || value;
 
+const normalizeStatus = (status) => {
+  const value = statusFromBackend(status) || status || "";
+  return value
+    .toString()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "");
+};
+
 const normalizeProject = (project) => ({
   ...project,
   id_projet: project.id,
@@ -81,24 +90,44 @@ const normalizeEvaluation = (evaluation) => ({
   nom_citoyen: evaluation.citoyenNom,
 });
 
+const notificationTypeFromBackend = (type) => ({
+  PROJET: "projet",
+  SYSTEME: "système",
+  IDEE: "idée",
+  IDE: "idée",
+})[type] || (typeof type === "string" ? type.toLowerCase() : type);
+
 const normalizeNotification = (notification) => ({
   ...notification,
   id_notification: notification.id,
+  type: notificationTypeFromBackend(notification.type),
   lu: notification.isRead ? "oui" : "non",
   date_envoi: notification.createdAt?.split("T")[0],
 });
 
 const normalizeLogin = (data) => {
   const role = data.role?.toLowerCase();
+  const entityId = data.entityId ?? data.id;
   return {
     ...data,
     user: {
-      id: data.id,
+      id: entityId,
+      userId: data.id,
       nom: data.nom,
       email: data.email,
     },
     role,
   };
+};
+
+const persistSession = (data) => {
+  const session = normalizeLogin(data);
+  if (data.token) {
+    localStorage.setItem("epart_token", data.token);
+  }
+  localStorage.setItem("epart_user", JSON.stringify(session.user));
+  localStorage.setItem("epart_role", session.role);
+  return session;
 };
 
 // Initialisation d'Axios
@@ -183,11 +212,7 @@ export const apiService = {
     if (mode === "api") {
       try {
         const response = await getApiClient().post("/auth/login", { email, password });
-        const data = normalizeLogin(response.data);
-        localStorage.setItem("epart_token", data.token);
-        localStorage.setItem("epart_user", JSON.stringify(data.user));
-        localStorage.setItem("epart_role", data.role);
-        return data;
+        return persistSession(response.data);
       } catch (err) {
         // Extraire le vrai message d'erreur du backend
         const backendMessage = err.response?.data?.message;
@@ -295,6 +320,21 @@ export const apiService = {
     const user = localStorage.getItem("epart_user");
     const role = localStorage.getItem("epart_role");
     return user ? { user: JSON.parse(user), role } : null;
+  },
+
+  refreshSession: async () => {
+    const { mode } = getConfig();
+    const token = localStorage.getItem("epart_token");
+    if (mode !== "api" || !token) {
+      return apiService.getCurrentUser();
+    }
+
+    try {
+      const response = await getApiClient().get("/auth/me");
+      return persistSession(response.data);
+    } catch {
+      return apiService.getCurrentUser();
+    }
   },
 
   logout: () => {
@@ -565,11 +605,16 @@ export const apiService = {
       if (targetType !== "project") {
         throw new Error("Le backend actuel ne prend en charge que les votes sur les projets.");
       }
-      const response = await getApiClient().post("/votes", {
-        projectId: targetId,
-        voteValue: voteToBackend(voteValue),
-      });
-      return normalizeVote(response.data);
+      try {
+        const response = await getApiClient().post("/votes", {
+          projectId: targetId,
+          voteValue: voteToBackend(voteValue),
+        });
+        return normalizeVote(response.data);
+      } catch (err) {
+        const backendMessage = err.response?.data?.message;
+        throw new Error(backendMessage || err.message || "Impossible d'enregistrer le vote.");
+      }
     } else {
       await delay();
       const db = getMockDb();
@@ -883,7 +928,7 @@ export const apiService = {
       const noVotes = votes.filter(v => v.valeur_vote === "non").length;
       return {
         ...adminStats,
-        citizensCount: usersData.citizens?.length ?? adminStats.citizensCount ?? adminStats.totalUsers ?? 0,
+        citizensCount: usersData.citizens?.length ?? adminStats.citizensCount ?? 0,
         institutionsCount: usersData.institutions?.length ?? adminStats.totalInstitutions ?? adminStats.institutionsCount ?? 0,
         projectsCount: adminStats.totalProjects ?? adminStats.projectsCount ?? projects.length,
         ideasCount: adminStats.totalIdeas ?? adminStats.ideasCount ?? ideas.length,
@@ -891,9 +936,9 @@ export const apiService = {
         commentsCount: comments.length,
         votesDistribution: { oui: yesVotes, non: noVotes },
         projectsDistribution: {
-          en_cours: projects.filter(p => p.statut === "en cours").length,
-          valide: projects.filter(p => p.statut === "validé").length,
-          rejete: projects.filter(p => p.statut === "rejeté").length,
+          en_cours: projects.filter((p) => normalizeStatus(p.statut) === "en cours").length,
+          valide: projects.filter((p) => normalizeStatus(p.statut) === "valide").length,
+          rejete: projects.filter((p) => normalizeStatus(p.statut) === "rejete").length,
         },
       };
     } else {
@@ -912,9 +957,9 @@ export const apiService = {
       const noVotes = db.votes.filter(v => v.valeur_vote === "non").length;
 
       // Projects breakdown
-      const activeProj = db.projects.filter(p => p.statut === "en cours").length;
-      const validatedProj = db.projects.filter(p => p.statut === "validé").length;
-      const rejectedProj = db.projects.filter(p => p.statut === "rejeté").length;
+      const activeProj = db.projects.filter((p) => normalizeStatus(p.statut) === "en cours").length;
+      const validatedProj = db.projects.filter((p) => normalizeStatus(p.statut) === "valide").length;
+      const rejectedProj = db.projects.filter((p) => normalizeStatus(p.statut) === "rejete").length;
 
       return {
         citizensCount: totalCitizens,

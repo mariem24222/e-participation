@@ -5,7 +5,6 @@ import com.eparticipation.backend.dto.vote.VoteResponse;
 import com.eparticipation.backend.entity.Project;
 import com.eparticipation.backend.entity.Citoyen;
 import com.eparticipation.backend.entity.Vote;
-import com.eparticipation.backend.exception.BadRequestException;
 import com.eparticipation.backend.exception.ResourceNotFoundException;
 import com.eparticipation.backend.repository.ProjectRepository;
 import com.eparticipation.backend.repository.CitoyenRepository;
@@ -38,17 +37,19 @@ public class VoteService {
             throw new ResourceNotFoundException("Le projet a été supprimé.");
         }
 
-        // Single vote check
+        // Permettre de modifier son vote (comme en mode démo)
         Optional<Vote> existingVote = voteRepository.findByCitoyenAndProject(citoyen, project);
+        Vote vote;
         if (existingVote.isPresent()) {
-            throw new BadRequestException("Vous avez déjà voté sur ce projet.");
+            vote = existingVote.get();
+            vote.setVoteValue(request.getVoteValue());
+        } else {
+            vote = Vote.builder()
+                    .voteValue(request.getVoteValue())
+                    .citoyen(citoyen)
+                    .project(project)
+                    .build();
         }
-
-        Vote vote = Vote.builder()
-                .voteValue(request.getVoteValue())
-                .citoyen(citoyen)
-                .project(project)
-                .build();
 
         Vote savedVote = voteRepository.save(vote);
         return mapToResponse(savedVote);

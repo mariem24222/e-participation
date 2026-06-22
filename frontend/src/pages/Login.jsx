@@ -11,7 +11,7 @@ const roleRoutes = {
 
 function Login() {
   const navigate = useNavigate();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -44,10 +44,12 @@ function Login() {
     setPassword("admin123");
   };
 
+  const isRtl = language === "ar";
+
   return (
     <div className="container py-5 d-flex justify-content-center align-items-center animate-fade-in fade-in-entry position-relative overflow-hidden" style={{ minHeight: "80vh" }}>
-      <div className="position-absolute bg-primary opacity-10 rounded-circle" style={{ width: "400px", height: "400px", top: "-100px", right: "-100px", zIndex: 0 }}></div>
-      <div className="position-absolute bg-secondary opacity-10 rounded-circle" style={{ width: "300px", height: "300px", bottom: "-50px", left: "-50px", zIndex: 0 }}></div>
+      <div className="position-absolute bg-primary opacity-10 rounded-circle" style={{ width: "400px", height: "400px", top: "-100px", right: isRtl ? "unset" : "-100px", left: isRtl ? "-100px" : "unset", zIndex: 0 }}></div>
+      <div className="position-absolute bg-secondary opacity-10 rounded-circle" style={{ width: "300px", height: "300px", bottom: "-50px", left: isRtl ? "unset" : "-50px", right: isRtl ? "-50px" : "unset", zIndex: 0 }}></div>
       <div className="col-12 col-md-8 col-lg-5 position-relative" style={{ zIndex: 1 }}>
         <div className="card card-premium p-4 p-md-5">
           <div className="text-center mb-4">

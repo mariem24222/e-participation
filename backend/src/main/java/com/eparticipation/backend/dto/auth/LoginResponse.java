@@ -22,4 +22,7 @@ public class LoginResponse {
     // INSTITUTION → "/institution/dashboard"
     // CITOYEN     → "/citizen/dashboard"
     private String redirectTo;
+
+    // ID métier selon le rôle (Citoyen.id, Institution.id, ou User.id pour admin)
+    private Long entityId;
 }

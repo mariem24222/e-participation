@@ -1,4 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
 import Navbar from "./components/Navbar";
 import Footer from "./components/Footer";
 import Home from "./pages/Home";
@@ -8,13 +9,16 @@ import Projects from "./pages/Projects";
 import CitizenDashboard from "./pages/CitizenDashboard";
 import InstitutionDashboard from "./pages/InstitutionDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
-
-import "./App.css";
+import { apiService } from "./services/api";
 
 function App() {
+  useEffect(() => {
+    apiService.refreshSession();
+  }, []);
+
   return (
     <BrowserRouter>
-      <div className="d-flex flex-column min-vh-100 bg-light">
+      <div className="d-flex flex-column min-vh-100">
         <Navbar />
         <main className="flex-grow-1">
           <Routes>
